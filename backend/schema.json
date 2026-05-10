@@ -1,0 +1,1228 @@
+openapi: 3.0.3
+info:
+  title: SmartOps Automation Engine API
+  version: 1.0.0
+  description: Backend API for automating business workflows — user onboarding, notifications,
+    and reporting.
+paths:
+  /api/accounts/profile/:
+    get:
+      operationId: accounts_profile_retrieve
+      description: |-
+        GET /api/accounts/profile/
+
+        Retrieve the authenticated user's profile.
+      tags:
+      - accounts
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+          description: ''
+  /api/accounts/register/:
+    post:
+      operationId: accounts_register_create
+      description: |-
+        POST /api/accounts/register/
+
+        Register a new user. No authentication required.
+        On success, triggers the onboarding workflow automatically
+        (via a signal or Celery task).
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserRegistration'
+          description: ''
+  /api/automation/:
+    get:
+      operationId: automation_retrieve
+      description: List all available automation endpoints and their descriptions.
+      tags:
+      - automation
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          description: Available automation endpoints listing.
+  /api/automation/analyze/:
+    post:
+      operationId: automation_analyze_create
+      description: |-
+        POST /api/automation/analyze/
+
+        AI-powered message analysis. Takes a message and returns:
+            - sentiment: positive | negative | neutral | frustrated
+            - urgency: low | medium | high | critical
+            - suggested_response: A recommended reply or action
+            - category: order_issue | billing | support | feedback | general | urgent_escalation
+      tags:
+      - automation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyzeMessage'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnalyzeMessage'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnalyzeMessage'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyzeMessageResponse'
+          description: ''
+        '400':
+          description: Bad request — missing or invalid 'message' field.
+        '500':
+          description: Analysis failed due to an internal error.
+  /api/automation/summarize-email/:
+    post:
+      operationId: automation_summarize_email_create
+      description: |-
+        POST /api/automation/summarize-email/
+
+        AI-powered email summarization. Ingests an email and returns:
+            - subject: Generated subject line
+            - summary: 2-3 sentence summary
+            - extracted_tasks: List of actionable tasks
+            - key_points: List of key points
+            - priority: low | normal | high | critical
+            - suggested_labels: Suggested categorization labels
+      tags:
+      - automation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailSummarize'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailSummarize'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailSummarize'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSummaryResponse'
+          description: ''
+        '400':
+          description: Bad request — missing or invalid 'body' field.
+        '500':
+          description: Summarization failed due to an internal error.
+  /api/automation/trigger/:
+    post:
+      operationId: automation_trigger_create
+      description: |-
+        POST /api/automation/trigger/
+
+        Manually trigger a workflow.
+
+        Request body:
+        {
+            "workflow_type": "user_onboarding | notification",
+            "target_user_id": 1,
+            "payload": { ... }
+        }
+
+        For notification workflows, payload can include:
+            - email_subject, email_body
+            - sms_message
+            - notify_admin (bool)
+      tags:
+      - automation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowEventCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkflowEventCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkflowEventCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowEventCreate'
+          description: ''
+  /api/automation/trigger-n8n/:
+    post:
+      operationId: automation_trigger_n8n_create
+      description: |-
+        POST /api/automation/trigger-n8n/
+
+        Trigger an n8n workflow via webhook. Sends an event to the configured
+        n8n instance which can then orchestrate external actions (Slack, Jira,
+        Google Sheets, PagerDuty, etc.).
+      tags:
+      - automation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/N8NWebhookTrigger'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/N8NWebhookTrigger'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/N8NWebhookTrigger'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/N8NWebhookTriggerResponse'
+          description: ''
+        '400':
+          description: Bad request — missing or invalid fields.
+        '500':
+          description: n8n webhook call failed.
+        '502':
+          description: n8n returned an error response.
+  /api/webhooks/n8n/event/:
+    post:
+      operationId: webhooks_n8n_event_create
+      description: |-
+        POST /api/webhooks/n8n/event/
+
+        n8n calls this endpoint to log an external event into SmartOps.
+        This is useful when n8n performs an action (e.g., creates a Jira ticket,
+        sends a Slack message) and wants SmartOps to record it.
+
+        Headers:
+            X-Webhook-Secret: <shared secret>
+      tags:
+      - webhooks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/N8NIncomingEvent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/N8NIncomingEvent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/N8NIncomingEvent'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '201':
+          description: Event logged successfully.
+        '400':
+          description: Bad request — missing or invalid fields.
+        '403':
+          description: Forbidden — invalid or missing webhook secret.
+  /api/webhooks/n8n/trigger-workflow/:
+    post:
+      operationId: webhooks_n8n_trigger_workflow_create
+      description: |-
+        POST /api/webhooks/n8n/trigger-workflow/
+
+        n8n calls this endpoint to trigger a SmartOps workflow.
+
+        Headers:
+            X-Webhook-Secret: <shared secret>
+      tags:
+      - webhooks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/N8NIncomingWorkflow'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/N8NIncomingWorkflow'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/N8NIncomingWorkflow'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      responses:
+        '202':
+          description: Workflow triggered successfully.
+        '400':
+          description: Bad request — missing or invalid fields.
+        '403':
+          description: Forbidden — invalid or missing webhook secret.
+  /api/workflows/dashboard/ai-insights/:
+    get:
+      operationId: workflows_dashboard_ai_insights_retrieve
+      description: Summary of recent AI analysis results and trends.
+      tags:
+      - workflows
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          description: AI insights retrieved successfully.
+  /api/workflows/dashboard/stats/:
+    get:
+      operationId: workflows_dashboard_stats_retrieve
+      description: Aggregated statistics for the dashboard overview.
+      tags:
+      - workflows
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          description: Dashboard statistics retrieved successfully.
+  /api/workflows/dashboard/timeline/:
+    get:
+      operationId: workflows_dashboard_timeline_retrieve
+      description: Workflow events grouped by hour for the last 24 hours.
+      tags:
+      - workflows
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          description: Timeline data retrieved successfully.
+  /api/workflows/events/:
+    get:
+      operationId: workflows_events_list
+      description: |-
+        GET /api/workflows/events/
+
+        List all workflow events. Supports filtering by:
+        - workflow_type
+        - status
+        - transaction_id
+        - created_at (date range via ?created_at__gte= and ?created_at__lte=)
+      parameters:
+      - in: query
+        name: created_at
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_at__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_at__lte
+        schema:
+          type: string
+          format: date-time
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - completed
+          - failed
+          - partially_completed
+          - pending
+          - running
+        description: |-
+          * `pending` - Pending
+          * `running` - Running
+          * `completed` - Completed
+          * `failed` - Failed
+          * `partially_completed` - Partially Completed
+      - in: query
+        name: transaction_id
+        schema:
+          type: string
+      - in: query
+        name: workflow_type
+        schema:
+          type: string
+          enum:
+          - custom
+          - notification
+          - reporting
+          - user_onboarding
+        description: |-
+          * `user_onboarding` - User Onboarding
+          * `notification` - Notification
+          * `reporting` - Reporting
+          * `custom` - Custom
+      tags:
+      - workflows
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWorkflowEventList'
+          description: ''
+  /api/workflows/events/{event_id}/:
+    get:
+      operationId: workflows_events_retrieve
+      description: |-
+        GET /api/workflows/events/{event_id}/
+
+        Retrieve a specific workflow event by its UUID.
+      parameters:
+      - in: path
+        name: event_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - workflows
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowEvent'
+          description: ''
+  /api/workflows/logs/:
+    get:
+      operationId: workflows_logs_list
+      description: |-
+        GET /api/workflows/logs/
+
+        List all automation logs. Supports filtering by:
+        - action
+        - log_level
+        - success
+        - workflow_event
+        - created_at (date range)
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+          enum:
+          - custom
+          - external_api_call
+          - notify_admin
+          - save_data
+          - send_email
+          - send_sms
+          - update_record
+        description: |-
+          * `send_email` - Send Email
+          * `send_sms` - Send SMS
+          * `notify_admin` - Notify Admin
+          * `save_data` - Save Data
+          * `update_record` - Update Record
+          * `external_api_call` - External API Call
+          * `custom` - Custom
+      - in: query
+        name: created_at
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_at__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: created_at__lte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: log_level
+        schema:
+          type: string
+          enum:
+          - debug
+          - error
+          - info
+          - warning
+        description: |-
+          * `info` - Info
+          * `warning` - Warning
+          * `error` - Error
+          * `debug` - Debug
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: success
+        schema:
+          type: boolean
+      - in: query
+        name: workflow_event
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - workflows
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAutomationLogList'
+          description: ''
+components:
+  schemas:
+    ActionEnum:
+      enum:
+      - send_email
+      - send_sms
+      - notify_admin
+      - save_data
+      - update_record
+      - external_api_call
+      - custom
+      type: string
+      description: |-
+        * `send_email` - Send Email
+        * `send_sms` - Send SMS
+        * `notify_admin` - Notify Admin
+        * `save_data` - Save Data
+        * `update_record` - Update Record
+        * `external_api_call` - External API Call
+        * `custom` - Custom
+    AnalyzeMessage:
+      type: object
+      description: Request serializer for AI-powered message analysis.
+      properties:
+        message:
+          type: string
+          description: The message text to analyze for sentiment, urgency, and category.
+          maxLength: 10000
+      required:
+      - message
+    AnalyzeMessageResponse:
+      type: object
+      description: Response serializer for AI-powered message analysis.
+      properties:
+        sentiment:
+          allOf:
+          - $ref: '#/components/schemas/SentimentEnum'
+          description: |-
+            Detected sentiment of the message.
+
+            * `positive` - positive
+            * `negative` - negative
+            * `neutral` - neutral
+            * `frustrated` - frustrated
+        urgency:
+          allOf:
+          - $ref: '#/components/schemas/UrgencyEnum'
+          description: |-
+            Detected urgency level.
+
+            * `low` - low
+            * `medium` - medium
+            * `high` - high
+            * `critical` - critical
+        suggested_response:
+          type: string
+          description: A recommended reply or action based on the analysis.
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategoryEnum'
+          description: |-
+            Categorization of the message.
+
+            * `order_issue` - order_issue
+            * `billing` - billing
+            * `support` - support
+            * `feedback` - feedback
+            * `general` - general
+            * `urgent_escalation` - urgent_escalation
+        confidence:
+          type: number
+          format: double
+          description: Confidence score of the analysis (0.0 to 1.0).
+      required:
+      - category
+      - confidence
+      - sentiment
+      - suggested_response
+      - urgency
+    AutomationLog:
+      type: object
+      description: Serializer for AutomationLog entries.
+      properties:
+        log_id:
+          type: string
+          format: uuid
+          readOnly: true
+        workflow_event:
+          type: string
+          format: uuid
+          readOnly: true
+        action:
+          allOf:
+          - $ref: '#/components/schemas/ActionEnum'
+          readOnly: true
+        log_level:
+          allOf:
+          - $ref: '#/components/schemas/LogLevelEnum'
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+        details:
+          readOnly: true
+          description: Additional structured data about this log entry.
+        performed_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        performed_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        success:
+          type: boolean
+          readOnly: true
+        duration_ms:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Duration (ms)
+          description: How long this action took, in milliseconds.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - created_at
+      - details
+      - duration_ms
+      - log_id
+      - log_level
+      - message
+      - performed_by
+      - performed_by_name
+      - success
+      - workflow_event
+    CategoryEnum:
+      enum:
+      - order_issue
+      - billing
+      - support
+      - feedback
+      - general
+      - urgent_escalation
+      type: string
+      description: |-
+        * `order_issue` - order_issue
+        * `billing` - billing
+        * `support` - support
+        * `feedback` - feedback
+        * `general` - general
+        * `urgent_escalation` - urgent_escalation
+    EmailSummarize:
+      type: object
+      description: Request serializer for AI-powered email summarization.
+      properties:
+        subject:
+          type: string
+          default: ''
+          description: Optional email subject line for context.
+          maxLength: 500
+        body:
+          type: string
+          description: Full email body content to summarize.
+          maxLength: 50000
+      required:
+      - body
+    EmailSummaryResponse:
+      type: object
+      description: Response serializer for AI-powered email summarization.
+      properties:
+        subject:
+          type: string
+          description: Generated or original subject line.
+        summary:
+          type: string
+          description: 2-3 sentence summary of the email.
+        extracted_tasks:
+          type: array
+          items:
+            type: string
+          description: List of actionable tasks extracted from the email.
+        key_points:
+          type: array
+          items:
+            type: string
+          description: List of key points identified in the email.
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          description: |-
+            Assigned priority level.
+
+            * `low` - low
+            * `normal` - normal
+            * `high` - high
+            * `critical` - critical
+        suggested_labels:
+          type: array
+          items:
+            type: string
+          description: Suggested categorization labels.
+      required:
+      - extracted_tasks
+      - key_points
+      - priority
+      - subject
+      - suggested_labels
+      - summary
+    EventTypeEnum:
+      enum:
+      - user_onboarding
+      - notification
+      - custom_event
+      type: string
+      description: |-
+        * `user_onboarding` - user_onboarding
+        * `notification` - notification
+        * `custom_event` - custom_event
+    LogLevelEnum:
+      enum:
+      - info
+      - warning
+      - error
+      - debug
+      type: string
+      description: |-
+        * `info` - Info
+        * `warning` - Warning
+        * `error` - Error
+        * `debug` - Debug
+    N8NIncomingEvent:
+      type: object
+      description: Request serializer for n8n logging an external event.
+      properties:
+        event_type:
+          type: string
+          description: Type of external event (e.g., jira_ticket_created, slack_message_sent).
+          maxLength: 100
+        workflow_event_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Optional UUID to associate this event with an existing workflow
+            event.
+        message:
+          type: string
+          description: Description of what happened.
+          maxLength: 2000
+        details:
+          description: Additional structured data about the event.
+        success:
+          type: boolean
+          default: true
+          description: Whether the external action was successful.
+      required:
+      - event_type
+      - message
+    N8NIncomingWorkflow:
+      type: object
+      description: Request serializer for n8n triggering a SmartOps workflow.
+      properties:
+        workflow_type:
+          allOf:
+          - $ref: '#/components/schemas/N8NIncomingWorkflowWorkflowTypeEnum'
+          description: |-
+            Type of workflow to trigger.
+
+            * `user_onboarding` - user_onboarding
+            * `notification` - notification
+        target_user_id:
+          type: integer
+          nullable: true
+          description: ID of the target user for the workflow.
+        payload:
+          description: Additional payload data for the workflow.
+      required:
+      - workflow_type
+    N8NIncomingWorkflowWorkflowTypeEnum:
+      enum:
+      - user_onboarding
+      - notification
+      type: string
+      description: |-
+        * `user_onboarding` - user_onboarding
+        * `notification` - notification
+    N8NWebhookTrigger:
+      type: object
+      description: Request serializer for triggering an n8n workflow.
+      properties:
+        event_type:
+          allOf:
+          - $ref: '#/components/schemas/EventTypeEnum'
+          description: |-
+            Type of event to send to n8n.
+
+            * `user_onboarding` - user_onboarding
+            * `notification` - notification
+            * `custom_event` - custom_event
+        payload:
+          description: Arbitrary data payload to send to n8n.
+      required:
+      - event_type
+    N8NWebhookTriggerResponse:
+      type: object
+      description: Response serializer for n8n webhook trigger.
+      properties:
+        success:
+          type: boolean
+          description: Whether the n8n webhook call succeeded.
+        status_code:
+          type: integer
+          description: HTTP status code from n8n.
+        response:
+          description: Response data from n8n.
+        duration_ms:
+          type: integer
+          description: Duration of the n8n call in milliseconds.
+      required:
+      - duration_ms
+      - status_code
+      - success
+    PaginatedAutomationLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationLog'
+    PaginatedWorkflowEventList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowEvent'
+    PriorityEnum:
+      enum:
+      - low
+      - normal
+      - high
+      - critical
+      type: string
+      description: |-
+        * `low` - low
+        * `normal` - normal
+        * `high` - high
+        * `critical` - critical
+    RoleEnum:
+      enum:
+      - admin
+      - manager
+      - operator
+      - viewer
+      type: string
+      description: |-
+        * `admin` - Admin
+        * `manager` - Manager
+        * `operator` - Operator
+        * `viewer` - Viewer
+    SentimentEnum:
+      enum:
+      - positive
+      - negative
+      - neutral
+      - frustrated
+      type: string
+      description: |-
+        * `positive` - positive
+        * `negative` - negative
+        * `neutral` - neutral
+        * `frustrated` - frustrated
+    StatusEnum:
+      enum:
+      - pending
+      - running
+      - completed
+      - failed
+      - partially_completed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `running` - Running
+        * `completed` - Completed
+        * `failed` - Failed
+        * `partially_completed` - Partially Completed
+    UrgencyEnum:
+      enum:
+      - low
+      - medium
+      - high
+      - critical
+      type: string
+      description: |-
+        * `low` - low
+        * `medium` - medium
+        * `high` - high
+        * `critical` - critical
+    UserProfile:
+      type: object
+      description: Read-only serializer for user profile information.
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          title: Public User ID
+          description: UUID exposed via API (not the internal PK).
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Email address
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        phone_number:
+          type: string
+          readOnly: true
+        company:
+          type: string
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        is_onboarded:
+          type: boolean
+          readOnly: true
+          title: Onboarding Complete
+          description: Set to True once the onboarding workflow finishes.
+        email_verified:
+          type: boolean
+          readOnly: true
+        phone_verified:
+          type: boolean
+          readOnly: true
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - company
+      - date_joined
+      - email
+      - email_verified
+      - first_name
+      - is_onboarded
+      - last_name
+      - phone_number
+      - phone_verified
+      - role
+      - user_id
+      - username
+    UserRegistration:
+      type: object
+      description: |-
+        Serializer for user registration.
+
+        Accepts password and password_confirm, validates them,
+        and creates the user.
+      properties:
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+        password_confirm:
+          type: string
+          writeOnly: true
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        phone_number:
+          type: string
+          maxLength: 20
+        company:
+          type: string
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - password
+      - password_confirm
+      - username
+    WorkflowEvent:
+      type: object
+      description: Serializer for WorkflowEvent — used for listing and detail views.
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          readOnly: true
+        workflow_type:
+          allOf:
+          - $ref: '#/components/schemas/WorkflowTypeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
+          readOnly: true
+        triggered_by:
+          type: integer
+          readOnly: true
+          nullable: true
+        triggered_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        target_user:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: The user this workflow event is about.
+        target_user_name:
+          type: string
+          nullable: true
+          readOnly: true
+        transaction_id:
+          type: string
+          readOnly: true
+          description: Unique identifier for correlating all steps in this workflow
+            run.
+        payload:
+          readOnly: true
+          description: Input data for the workflow.
+        result:
+          readOnly: true
+          description: Output data produced by the workflow.
+        error_message:
+          type: string
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        log_count:
+          type: integer
+          readOnly: true
+      required:
+      - completed_at
+      - created_at
+      - error_message
+      - event_id
+      - log_count
+      - payload
+      - result
+      - started_at
+      - status
+      - target_user
+      - target_user_name
+      - transaction_id
+      - triggered_by
+      - triggered_by_name
+      - updated_at
+      - workflow_type
+    WorkflowEventCreate:
+      type: object
+      description: |-
+        Serializer for triggering a workflow manually.
+
+        Accepts a workflow_type and optional payload.
+      properties:
+        workflow_type:
+          $ref: '#/components/schemas/WorkflowTypeEnum'
+        target_user_id:
+          type: integer
+          nullable: true
+        payload: {}
+      required:
+      - workflow_type
+    WorkflowTypeEnum:
+      enum:
+      - user_onboarding
+      - notification
+      - reporting
+      - custom
+      type: string
+      description: |-
+        * `user_onboarding` - User Onboarding
+        * `notification` - Notification
+        * `reporting` - Reporting
+        * `custom` - Custom
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
